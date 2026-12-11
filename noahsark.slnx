@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="noahsark/noahsark.vcxproj" Id="519027d8-df85-4b9d-95ab-9368bb18d201" />
+</Solution>
