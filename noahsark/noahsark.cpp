@@ -27,100 +27,97 @@
 #include <sstream>
 #include <random>
 #include <limits>
-
-#include <ctime>
-#include <cstdlib>
+#include <algorithm>
+#include <cmath>
+#include <iomanip>
 
 using namespace std;
 
 // --------------------------------------------------
-// RANDOM NUMBER GENERATOR
+// GLOBAL SETTINGS
 // --------------------------------------------------
 
-string Randomnumber1()
-{
+const int MAX_ANIMALS = 50;
+const int WINNING_MONTH = 36;
+const int STARTING_FEED =96;
 
+int months = 0;
+int feedStock = STARTING_FEED;
+int totalDeaths = 0;
 
-	unsigned int myseed = time((int)(0));
-	srand(myseed);
-	int randNumber = rand() % 100 + 1;
-	
-}
-;
+bool gameOver = false;
 
-// --------------------------------------------------
-// RANDOM NUMBER GENERATOR
-// --------------------------------------------------
+vector<unique_ptr<class Animal>> Ark;
+
 
 mt19937 rng(random_device{}());
 
-string RandomGender()
-{
-    uniform_int_distribution<int> distribution(0, 1);
-
-    return distribution(rng) == 0 ? "Male" : "Female";
-}
-
 // --------------------------------------------------
-// BASE ANIMAL CLASS
+// ANIMAL BASE CLASS
 // --------------------------------------------------
 
 class Animal
 {
-private:
-    string Gender;
-    string Species;
-    string Name;
-    int Age;
-    int MonthsSinceBirth;
+protected:
+    string name;
+    string species;
+    string gender;
+    int age;
+    int reproductionTimer;
 
 public:
-
-    Animal(string gender, string species, string name,
-        int age, int monthsSinceBirth = 0)
-        : Gender(gender),
-        Species(species),
-        Name(name),
-        Age(age),
-        MonthsSinceBirth(monthsSinceBirth)
+    Animal(string n, string s, string g, int a = 0, int timer = 0)
+        : name(n), species(s), gender(g),
+        age(a), reproductionTimer(timer)
     {
     }
 
     virtual ~Animal() = default;
 
-    string getGender() const { return Gender; }
-    string getSpecies() const { return Species; }
-    string getName() const { return Name; }
-
-    int getAge() const { return Age; }
-
-    int getMonthsSinceBirth() const
-    {
-        return MonthsSinceBirth;
-    }
-
-    void setMonthsSinceBirth(int months)
-    {
-        MonthsSinceBirth = months;
-    }
-
     virtual string getCategory() const = 0;
-
     virtual int getBirthInterval() const = 0;
 
-    // Increase age and reproductive timer.
-    virtual void CalculateTotalAge(int months)
+    string getName() const
     {
-        Age += months;
-        MonthsSinceBirth += months;
+        return name;
     }
 
-    virtual void DisplayInfo() const
+    string getSpecies() const
     {
-        cout << "I am a " << Gender << " "
-            << Species << ", "
-            << Age << " months old."
-            << endl;
+        return species;
+    }
+
+    string getGender() const
+    {
+        return gender;
+    }
+
+    int getAge() const
+    {
+        return age;
+    }
+
+    int getReproductionTimer() const
+    {
+        return reproductionTimer;
+    }
+
+    void setReproductionTimer(int value)
+    {
+        reproductionTimer = value;
+    }
+
+    void ageOneMonth()
+    {
+        age++;
+    }
+
+    void DisplayInfo(int number) const
+    {
+        cout << "Animal #" << number << ": "
+            << "I am a " << gender << " "
+            << species << ", "
+            << age << " months old.\n";
     }
 };
 
@@ -131,10 +128,8 @@ public:
 class Mammal : public Animal
 {
 public:
-
-    Mammal(string gender, string species, string name,
-        int age, int monthsSinceBirth = 0)
-        : Animal(gender, species, name, age, monthsSinceBirth)
+    Mammal(string n, string s, string g, int a = 0, int timer = 0)
+        : Animal(n, s, g, a, timer)
     {
     }
 
@@ -156,10 +151,8 @@ public:
 class Fish : public Animal
 {
 public:
-
-    Fish(string gender, string species, string name,
-        int age, int monthsSinceBirth = 0)
-        : Animal(gender, species, name, age, monthsSinceBirth)
+    Fish(string n, string s, string g, int a = 0, int timer = 0)
+        : Animal(n, s, g, a, timer)
     {
     }
 
@@ -181,10 +174,8 @@ public:
 class Bird : public Animal
 {
 public:
-
-    Bird(string gender, string species, string name,
-        int age, int monthsSinceBirth = 0)
-        : Animal(gender, species, name, age, monthsSinceBirth)
+    Bird(string n, string s, string g, int a = 0, int timer = 0)
+        : Animal(n, s, g, a, timer)
     {
     }
 
@@ -200,108 +191,151 @@ public:
 };
 
 // --------------------------------------------------
-// ANIMAL FACTORY
-// Creates the correct animal when loading a file
-// or adding a newborn.
+// ANIMAL CREATION FACTORY
 // --------------------------------------------------
 
 unique_ptr<Animal> CreateAnimal(
     string category,
-    string gender,
     string species,
-    string name,
-    int age,
-    int monthsSinceBirth = 0)
+    string gender,
+    int age = 0,
+    int timer = 0)
 {
     if (category == "Mammal")
     {
         return make_unique<Mammal>(
-            gender, species, name, age, monthsSinceBirth);
+            species, species, gender, age, timer);
     }
 
     if (category == "Fish")
     {
         return make_unique<Fish>(
-            gender, species, name, age, monthsSinceBirth);
+            species, species, gender, age, timer);
     }
 
     if (category == "Bird")
     {
         return make_unique<Bird>(
-            gender, species, name, age, monthsSinceBirth);
+            species, species, gender, age, timer);
     }
 
     return nullptr;
 }
 
 // --------------------------------------------------
-// GLOBAL GAME VARIABLES
+// CHECK WHETHER AN ANIMAL IS STILL IN THE ARK
 // --------------------------------------------------
 
-const int MAX_ANIMALS = 50;
-const int WINNING_MONTH = 36;
-
-int months = 0;
-
-vector<unique_ptr<Animal>> Ark;
-
-// Species that must remain represented on the ark.
-const vector<string> SpeciesList =
+bool AnimalExists(Animal* animal)
 {
-    "cat",
-    "dog",
-    "goldfish",
-    "shark",
-    "eagle",
-    "parakeet"
-};
+    for (const auto& current : Ark)
+    {
+        if (current.get() == animal)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
 
 // --------------------------------------------------
-// INITIAL ANIMAL INVENTORY
+// HANDLE ALL ANIMAL DEATHS IN ONE FUNCTION
+// --------------------------------------------------
+
+void KillAnimal(Animal* animal, const string& reason)
+{
+    auto it = find_if(
+        Ark.begin(),
+        Ark.end(),
+        [animal](const unique_ptr<Animal>& current)
+        {
+            return current.get() == animal;
+        });
+
+    if (it != Ark.end())
+    {
+        cout << (*it)->getName()
+            << " has died. Cause: " << reason << ".\n";
+
+        totalDeaths++;
+        feedStock++;
+
+        // Remove the dead animal immediately.
+        Ark.erase(it);
+
+        cout << "One feed unit was added to the stockpile.\n";
+    }
+}
+
+// --------------------------------------------------
+// RANDOM ANIMAL DEATH
+// USED BY THE GUESSING GAME
+// --------------------------------------------------
+
+void KillRandomAnimal()
+{
+
+    uniform_int_distribution<int> dist(
+        0, static_cast<int>(Ark.size()) - 1);
+
+    Animal* victim = Ark[dist(rng)].get();
+
+    KillAnimal(victim, "guessing-game penalty");
+}
+
+// --------------------------------------------------
+// INITIALIZE THE ARK
 // --------------------------------------------------
 
 void InitializeArk()
 {
     Ark.clear();
 
-    // Mammals
-    Ark.push_back(CreateAnimal(
-        "Mammal", "Male", "cat", "Cat 1", 0));
+    months = 0;
+    feedStock = STARTING_FEED;
+    totalDeaths = 0;
+    gameOver = false;
 
-    Ark.push_back(CreateAnimal(
-        "Mammal", "Female", "cat", "Cat 2", 0));
+    Ark.push_back(make_unique<Mammal>(
+        "Cat", "Cat", "Male"));
 
-    Ark.push_back(CreateAnimal(
-        "Mammal", "Male", "dog", "Dog 1", 0));
+    Ark.push_back(make_unique<Mammal>(
+        "Cat", "Cat", "Female"));
 
-    Ark.push_back(CreateAnimal(
-        "Mammal", "Female", "dog", "Dog 2", 0));
+    Ark.push_back(make_unique<Mammal>(
+        "Dog", "Dog", "Male"));
 
-    // Fish
-    Ark.push_back(CreateAnimal(
-        "Fish", "Male", "goldfish", "Goldfish 1", 0));
+    Ark.push_back(make_unique<Mammal>(
+        "Dog", "Dog", "Female"));
 
-    Ark.push_back(CreateAnimal(
-        "Fish", "Female", "goldfish", "Goldfish 2", 0));
+    Ark.push_back(make_unique<Fish>(
+        "Goldfish", "Goldfish", "Male"));
 
-    Ark.push_back(CreateAnimal(
-        "Fish", "Male", "shark", "Shark 1", 0));
+    Ark.push_back(make_unique<Fish>(
+        "Goldfish", "Goldfish", "Female"));
 
-    Ark.push_back(CreateAnimal(
-        "Fish", "Female", "shark", "Shark 2", 0));
+    Ark.push_back(make_unique<Fish>(
+        "Shark", "Shark", "Male"));
 
-    // Birds
-    Ark.push_back(CreateAnimal(
-        "Bird", "Male", "eagle", "Eagle 1", 0));
+    Ark.push_back(make_unique<Fish>(
+        "Shark", "Shark", "Female"));
 
-    Ark.push_back(CreateAnimal(
-        "Bird", "Female", "eagle", "Eagle 2", 0));
+    Ark.push_back(make_unique<Bird>(
+        "Eagle", "Eagle", "Male"));
 
-    Ark.push_back(CreateAnimal(
-        "Bird", "Male", "parakeet", "Parakeet 1", 0));
+    Ark.push_back(make_unique<Bird>(
+        "Eagle", "Eagle", "Female"));
 
-    Ark.push_back(CreateAnimal(
-        "Bird", "Female", "parakeet", "Parakeet 2", 0));
+    Ark.push_back(make_unique<Bird>(
+        "Parakeet", "Parakeet", "Male"));
+
+    Ark.push_back(make_unique<Bird>(
+        "Parakeet", "Parakeet", "Female"));
+
+    cout << "\nThe Ark has been initialized!\n";
+    cout << "Starting animals: " << Ark.size() << '\n';
+    cout << "Starting feed: " << feedStock << '\n';
 }
 
 // --------------------------------------------------
@@ -312,60 +346,75 @@ void DisplayInventory()
 {
     cout << "\n========== ARK INVENTORY ==========\n";
 
-    cout << "Current population: "
-        << Ark.size() << "/" << MAX_ANIMALS << endl;
+    cout << "Month: " << months << '\n';
+    cout << "Animals currently in Ark: "
+        << Ark.size() << '\n';
 
-    for (int i = 0; i < Ark.size(); i++)
+    cout << "Total animal deaths: "
+        << totalDeaths << '\n';
+
+    cout << "Feed stockpile: "
+        << feedStock << '\n';
+
+    cout << "\nAnimal Details:\n";
+
+    for (int i = 0; i < static_cast<int>(Ark.size()); i++)
     {
-        cout << "\nAnimal #" << i + 1 << ": ";
-
-        Ark[i]->DisplayInfo();
+        Ark[i]->DisplayInfo(i + 1);
     }
 
-    cout << "\n===================================\n";
+    cout << "===================================\n";
 }
 
 // --------------------------------------------------
-// CHECK REPRODUCTION AVAILABILITY
-// Every species needs at least one male and female.
+// CHECK SPECIES AND REPRODUCTION AVAILABILITY
 // --------------------------------------------------
 
 bool CheckSpeciesAvailability()
 {
-    for (const string& species : SpeciesList)
+    vector<string> speciesList =
     {
-        bool hasMale = false;
-        bool hasFemale = false;
+        "Cat", "Dog",
+        "Goldfish", "Shark",
+        "Eagle", "Parakeet"
+    };
 
-        bool speciesExists = false;
+    for (const string& species : speciesList)
+    {
+        bool maleFound = false;
+        bool femaleFound = false;
 
         for (const auto& animal : Ark)
         {
             if (animal->getSpecies() == species)
             {
-                speciesExists = true;
-
                 if (animal->getGender() == "Male")
-                    hasMale = true;
+                {
+                    maleFound = true;
+                }
 
                 if (animal->getGender() == "Female")
-                    hasFemale = true;
+                {
+                    femaleFound = true;
+                }
             }
         }
 
-        if (!speciesExists)
+        if (!maleFound || !femaleFound)
         {
-            cout << "\nGAME OVER: "
-                << species << " has become extinct!\n";
+            cout << "\nGAME OVER!\n";
 
-            return false;
-        }
-
-        if (!hasMale || !hasFemale)
-        {
-            cout << "\nGAME OVER: "
-                << species
-                << " can no longer reproduce!\n";
+            if (!maleFound && !femaleFound)
+            {
+                cout << species << " has become extinct.\n";
+            }
+            else
+            {
+                cout << species
+                    << " can no longer reproduce because "
+                    << (maleFound ? "the female" : "the male")
+                    << " animal is missing.\n";
+            }
 
             return false;
         }
@@ -375,356 +424,563 @@ bool CheckSpeciesAvailability()
 }
 
 // --------------------------------------------------
-// CREATE NEW ANIMAL
+// CREATE A BABY
 // --------------------------------------------------
 
-unique_ptr<Animal> CreateBaby(const Animal& parent)
+void CreateBaby(Animal* parent)
 {
-    string gender = RandomGender();
+    if (Ark.size() >= MAX_ANIMALS)
+    {
+        return;
+    }
 
-    string species = parent.getSpecies();
-    string category = parent.getCategory();
+    string gender;
 
-    string name = species + " newborn";
+    uniform_int_distribution<int> genderDist(0, 1);
 
-    return CreateAnimal(
-        category,
-        gender,
-        species,
-        name,
-        0,
-        0
-    );
+    if (genderDist(rng) == 0)
+    {
+        gender = "Male";
+    }
+    else
+    {
+        gender = "Female";
+    }
+
+    string category = parent->getCategory();
+    string species = parent->getSpecies();
+
+    Ark.push_back(
+        CreateAnimal(category, species, gender));
+
+    cout << "\nA new " << gender << " "
+        << species << " was born!\n";
 }
 
 // --------------------------------------------------
-// BREEDING SYSTEM
+// HANDLE REPRODUCTION
 // --------------------------------------------------
 
 void HandleBirths()
 {
-    // Store births separately so the vector isn't
-    // modified while we are looping through it.
+    // Save the original number so new babies
+    // do not reproduce during this same month.
+    size_t originalSize = Ark.size();
 
-    vector<unique_ptr<Animal>> newborns;
-
-    for (const auto& animal : Ark)
+    for (size_t i = 0; i < originalSize; i++)
     {
-        if (animal->getGender() == "Female")
+        Animal* animal = Ark[i].get();
+
+        if (animal->getGender() != "Female")
         {
-            if (animal->getMonthsSinceBirth() >=
-                animal->getBirthInterval())
+            continue;
+        }
+
+        int timer = animal->getReproductionTimer() + 1;
+
+        animal->setReproductionTimer(timer);
+
+        if (timer >= animal->getBirthInterval())
+        {
+            if (Ark.size() < MAX_ANIMALS)
             {
-                if (Ark.size() + newborns.size() < MAX_ANIMALS)
-                {
-                    newborns.push_back(CreateBaby(*animal));
-
-                    animal->setMonthsSinceBirth(0);
-
-                    cout << "\nA new "
-                        << animal->getSpecies()
-                        << " has been born!\n";
-                }
+                CreateBaby(animal);
+                animal->setReproductionTimer(0);
+            }
+            else
+            {
+                cout << "\nThe Ark is full. "
+                    << animal->getSpecies()
+                    << " cannot give birth yet.\n";
             }
         }
-    }
-
-    // Add newborns to the main inventory.
-
-    for (auto& baby : newborns)
-    {
-        Ark.push_back(move(baby));
-    }
-
-    if (!newborns.empty())
-    {
-        cout << "\nNew animals added: "
-            << newborns.size() << endl;
     }
 }
 
 // --------------------------------------------------
-// ADVANCE TIME
+// FEED ANIMALS AND HANDLE STARVATION
+// --------------------------------------------------
+
+void FeedAnimals()
+{
+    cout << "\n========== FEEDING TIME ==========\n";
+
+    vector<Animal*> animals;
+
+    for (const auto& animal : Ark)
+    {
+        animals.push_back(animal.get());
+    }
+
+    // Older animals receive food first.
+    sort(animals.begin(), animals.end(),
+        [](Animal* a, Animal* b)
+        {
+            return a->getAge() > b->getAge();
+        });
+
+    vector<Animal*> unfed;
+
+    // Feed animals using the existing stockpile.
+    for (Animal* animal : animals)
+    {
+        if (feedStock > 0)
+        {
+            feedStock--;
+        }
+        else
+        {
+            unfed.push_back(animal);
+        }
+    }
+
+    cout << "Animals without food: "
+        << unfed.size() << '\n';
+
+    // Track mammals that successfully hunt.
+    vector<Animal*> fedMammals;
+
+    for (Animal* animal : unfed)
+    {
+        if (!AnimalExists(animal))
+        {
+            continue;
+        }
+
+        // Only mammals can hunt.
+        if (dynamic_cast<Mammal*>(animal) == nullptr)
+        {
+            continue;
+        }
+
+        Animal* prey = nullptr;
+
+        // Find a fish or bird to hunt.
+        for (const auto& candidate : Ark)
+        {
+            if (dynamic_cast<Fish*>(candidate.get()) != nullptr ||
+                dynamic_cast<Bird*>(candidate.get()) != nullptr)
+            {
+                prey = candidate.get();
+                break;
+            }
+        }
+
+        if (prey != nullptr)
+        {
+            cout << animal->getName()
+                << " hunted a "
+                << prey->getSpecies() << ".\n";
+
+            // The prey becomes one feed unit.
+            KillAnimal(prey, "hunted by a mammal");
+
+            // The hungry mammal consumes that feed.
+            if (feedStock > 0)
+            {
+                feedStock--;
+                fedMammals.push_back(animal);
+            }
+        }
+    }
+
+    // Any animal that remains unfed dies.
+    for (Animal* animal : unfed)
+    {
+        if (!AnimalExists(animal))
+        {
+            continue;
+        }
+
+        if (find(fedMammals.begin(), fedMammals.end(), animal)
+            != fedMammals.end())
+        {
+            continue;
+        }
+
+        KillAnimal(animal, "starvation");
+    }
+
+    cout << "Remaining feed: " << feedStock << '\n';
+    cout << "==================================\n";
+}
+
+
+void PlayGuessingGame()
+{
+    int minNumber, maxNumber;
+    int guess;
+
+    cout << "\n===== GUESSING GAME =====\n";
+
+    cout << "Enter the minimum number: ";
+    cin >> minNumber;
+
+    cout << "Enter the maximum number (range up to 100): ";
+    cin >> maxNumber;
+
+    // Validate the range
+    int rangeSize = maxNumber - minNumber + 1;
+
+    if (rangeSize < 6 || rangeSize > 100)
+    {
+        cout << "Invalid range! Your range must contain "
+            << "at least 6 numbers and no more than 100.\n";
+        return;
+    }
+
+    // Generate the secret number
+    uniform_int_distribution<int> dist(minNumber, maxNumber);
+    int secretNumber = dist(rng);
+
+    // Reward starts at 3 times the range size
+    double reward = rangeSize * 3.0;
+
+    bool correctGuess = false;
+
+    // Player gets 5 attempts
+    for (int attempt = 1; attempt <= 5; attempt++)
+    {
+        cout << "\nAttempt " << attempt << " of 5\n";
+        cout << "Guess the secret number: ";
+        cin >> guess;
+
+        if (guess == secretNumber)
+        {
+            int feedReward = static_cast<int>(reward);
+
+            if (feedReward < 1)
+                feedReward = 1;
+
+            feedStock += feedReward;
+
+            cout << "\nCorrect! You earned "
+                << feedReward << " feed units!\n";
+
+            correctGuess = true;
+            break;
+        }
+        else if (guess < secretNumber)
+        {
+            cout << "Too low! Try a higher number.\n";
+        }
+        else
+        {
+            cout << "Too high! Try a lower number.\n";
+        }
+
+        // Reduce the next attempt's reward by 50%
+        reward *= 0.50;
+    }
+
+    // If all 5 attempts were incorrect
+    if (!correctGuess)
+    {
+        cout << "\nYou ran out of attempts!\n";
+        cout << "The secret number was: " << secretNumber << endl;
+
+        cout << "Two random animals will be removed from the Ark.\n";
+
+        for (int i = 0; i < 2; i++)
+        {
+            if (Ark.empty())
+                break;
+
+            KillRandomAnimal();
+        }
+
+        // Check whether the Ark can still reproduce
+        if (!CheckSpeciesAvailability())
+        {
+            gameOver = true;
+        }
+    }
+}
+
+// --------------------------------------------------
+// ADVANCE THE GAME BY ONE MONTH
 // --------------------------------------------------
 
 void AdvanceMonth()
 {
-    cout << "\nAnother month has passed!\n";
+    if (gameOver)
+    {
+        return;
+    }
 
     months++;
 
-    // Age all animals already on the ark.
+    cout << "\n========== MONTH " << months
+        << " ==========\n";
 
-    for (auto& animal : Ark)
+    // Age every animal currently in the Ark.
+    for (const auto& animal : Ark)
     {
-        animal->CalculateTotalAge(1);
+        animal->ageOneMonth();
     }
 
-    // Check for new births.
-
+    // Females may give birth.
     HandleBirths();
 
-    // Future addition:
-    // Apply optional animal death rules here.
-    //
-    // Future addition:
-    // Apply feeding and predation mechanics here.
+    // Feed the animals and handle deaths.
+    FeedAnimals();
 
+    // Check for extinction or inability to reproduce.
+    if (!CheckSpeciesAvailability())
+    {
+        gameOver = true;
+        return;
+    }
+
+    // Check the winning condition.
+    if (months >= WINNING_MONTH)
+    {
+        if (totalDeaths == 0)
+        {
+            cout << "\nCONGRATULATIONS!\n";
+            cout << "You survived 36 months with all "
+                << "animals intact!\n";
+        }
+        else
+        {
+            cout << "\nGAME OVER!\n";
+            cout << "You reached 36 months, but not all "
+                << "animals survived.\n";
+        }
+
+        gameOver = true;
+    }
 }
 
 // --------------------------------------------------
-// SAVE INVENTORY TO TEXT FILE
+// SAVE GAME
 // --------------------------------------------------
 
 void SaveGame()
 {
-    ofstream file("noahsark.txt");
+    ofstream outFile("ark_save.txt");
 
-    if (!file.is_open())
+    if (!outFile)
     {
-        cout << "\nError: Could not save the game.\n";
+        cout << "Unable to save the game.\n";
         return;
     }
 
-    // Save current month and population.
-
-    file << months << endl;
-    file << Ark.size() << endl;
-
-    // Save individual animal information.
+    outFile << months << '\n';
+    outFile << feedStock << '\n';
+    outFile << totalDeaths << '\n';
+    outFile << Ark.size() << '\n';
 
     for (const auto& animal : Ark)
     {
-        file << animal->getCategory() << "|"
-            << animal->getGender() << "|"
-            << animal->getSpecies() << "|"
-            << animal->getName() << "|"
-            << animal->getAge() << "|"
-            << animal->getMonthsSinceBirth()
-            << endl;
+        outFile
+            << quoted(animal->getCategory()) << ' '
+            << quoted(animal->getSpecies()) << ' '
+            << quoted(animal->getGender()) << ' '
+            << animal->getAge() << ' '
+            << animal->getReproductionTimer()
+            << '\n';
     }
 
-    file.close();
+    outFile.close();
 
-    cout << "\nGame successfully saved!\n";
+    cout << "\nGame saved successfully!\n";
 }
 
 // --------------------------------------------------
-// LOAD INVENTORY FROM TEXT FILE
+// LOAD GAME
 // --------------------------------------------------
 
-bool LoadGame()
+void LoadGame()
 {
-    ifstream file("noahsark.txt");
+    ifstream inFile("ark_save.txt");
 
-    if (!file.is_open())
+    if (!inFile)
     {
-        cout << "\nNo saved game was found.\n";
-        return false;
+        cout << "No saved game was found.\n";
+        return;
     }
 
     int savedMonths;
-    int animalCount;
+    int savedFeed;
+    int savedDeaths;
+    int savedSize;
 
-    if (!(file >> savedMonths >> animalCount))
+    if (!(inFile >> savedMonths
+        >> savedFeed
+        >> savedDeaths
+        >> savedSize))
     {
-        cout << "\nError: Invalid save file.\n";
-        return false;
+        cout << "The save file is invalid.\n";
+        return;
     }
-
-    file.ignore(numeric_limits<streamsize>::max(), '\n');
 
     if (savedMonths < 0 ||
-        animalCount < 0 ||
-        animalCount > MAX_ANIMALS)
+        savedFeed < 0 ||
+        savedDeaths < 0 ||
+        savedSize < 0 ||
+        savedSize > MAX_ANIMALS)
     {
-        cout << "\nError: Invalid save data.\n";
-        return false;
+        cout << "The save file contains invalid values.\n";
+        return;
     }
 
-    vector<unique_ptr<Animal>> loadedAnimals;
+    vector<unique_ptr<Animal>> loadedArk;
 
-    string line;
-
-    for (int i = 0; i < animalCount; i++)
+    for (int i = 0; i < savedSize; i++)
     {
-        if (!getline(file, line))
-        {
-            cout << "\nError: Incomplete save file.\n";
-            return false;
-        }
-
-        stringstream ss(line);
-
         string category;
-        string gender;
         string species;
-        string name;
-        string ageText;
-        string birthText;
+        string gender;
 
-        getline(ss, category, '|');
-        getline(ss, gender, '|');
-        getline(ss, species, '|');
-        getline(ss, name, '|');
-        getline(ss, ageText, '|');
-        getline(ss, birthText, '|');
+        int age;
+        int timer;
 
-        try
+        if (!(inFile >> quoted(category)
+            >> quoted(species)
+            >> quoted(gender)
+            >> age
+            >> timer))
         {
-            int age = stoi(ageText);
-            int birthTimer = stoi(birthText);
-
-            if ((gender != "Male" && gender != "Female") ||
-                age < 0 ||
-                birthTimer < 0)
-            {
-                cout << "\nError: Invalid animal data.\n";
-                return false;
-            }
-
-            auto animal = CreateAnimal(
-                category,
-                gender,
-                species,
-                name,
-                age,
-                birthTimer
-            );
-
-            if (animal == nullptr)
-            {
-                cout << "\nError: Unknown animal category.\n";
-                return false;
-            }
-
-            loadedAnimals.push_back(move(animal));
+            cout << "The save file is incomplete.\n";
+            return;
         }
-        catch (...)
+
+        if ((gender != "Male" && gender != "Female") ||
+            age < 0 || timer < 0)
         {
-            cout << "\nError reading animal information.\n";
-            return false;
+            cout << "The save file contains invalid animal data.\n";
+            return;
         }
+
+        unique_ptr<Animal> animal =
+            CreateAnimal(category, species, gender, age, timer);
+
+        if (!animal)
+        {
+            cout << "The save file contains an unknown animal type.\n";
+            return;
+        }
+
+        loadedArk.push_back(move(animal));
     }
 
-    Ark = move(loadedAnimals);
+    // Only replace the current game after the file is read.
+    Ark = move(loadedArk);
+
     months = savedMonths;
+    feedStock = savedFeed;
+    totalDeaths = savedDeaths;
 
-    file.close();
+    gameOver = false;
 
-    cout << "\nSaved game successfully loaded!\n";
+    cout << "\nGame loaded successfully!\n";
 
-    return true;
+    // Check whether the loaded game is already lost or won.
+    if (!CheckSpeciesAvailability())
+    {
+        gameOver = true;
+    }
+    else if (months >= WINNING_MONTH)
+    {
+        gameOver = true;
+
+        if (totalDeaths == 0)
+        {
+            cout << "You have already won this game!\n";
+        }
+        else
+        {
+            cout << "This saved game has already reached "
+                << "the 36-month limit without all animals intact.\n";
+        }
+    }
 }
 
 // --------------------------------------------------
-// MAIN GAME MENU
+// MAIN PROGRAM
 // --------------------------------------------------
 
 int main()
 {
-    int choice = 0;
+    InitializeArk();
 
-    cout << "====================================\n";
-    cout << "       NOAH'S ARK INVENTORY\n";
-    cout << "====================================\n";
+    int choice;
 
-    // Ask whether the player wants to load a game.
-
-    char loadChoice;
-
-    cout << "\nWould you like to load a saved game? (y/n): ";
-    cin >> loadChoice;
-
-    if (loadChoice == 'y' || loadChoice == 'Y')
+    while (!gameOver)
     {
-        if (!LoadGame())
-        {
-            cout << "\nStarting a new game instead.\n";
-            InitializeArk();
-        }
-    }
-    else
-    {
-        InitializeArk();
-    }
+        cout << "\n===================================\n";
 
-    // Main game loop.
+        cout << "NOAH'S ARK INVENTORY APPLICATION\n";
 
-    while (true)
-    {
-        cout << "\nYou have been on the ark for "
+        cout << "You have been on the Ark for "
             << months << " months.\n";
 
-        cout << "\nWould you like to:\n";
-        cout << "1. Let another month pass\n";
-        cout << "2. Check inventory\n";
-        cout << "3. Quit\n";
+        cout << "Animals: " << Ark.size()
+            << " / " << MAX_ANIMALS << '\n';
 
-        cout << "\nEnter your choice (1, 2, 3): ";
+        cout << "Feed: " << feedStock << '\n';
 
-        if (!(cin >> choice))
+        cout << "Total deaths: " << totalDeaths << '\n';
+
+        cout << "\nWhat would you like to do?\n";
+
+        cout << "1 - Let another month pass\n";
+        cout << "2 - Check inventory\n";
+        cout << "3 - Quit\n";
+        cout << "4 - Play guessing game\n";
+        cout << "5 - Save game\n";
+        cout << "6 - Load game\n";
+
+        cout << "Enter your choice: ";
+        cin >> choice;
+
+        if (cin.fail())
         {
             cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
 
-            cin.ignore(
-                numeric_limits<streamsize>::max(), '\n');
-
-            cout << "\nInvalid input. Try again.\n";
+            cout << "Please enter a valid menu number.\n";
             continue;
         }
 
         switch (choice)
         {
         case 1:
-
             AdvanceMonth();
-
-            // Check whether every species can reproduce.
-
-            if (!CheckSpeciesAvailability())
-            {
-                SaveGame();
-                return 0;
-            }
-
-            // Check winning condition.
-
-            if (months >= WINNING_MONTH)
-            {
-                cout << "\n====================================\n";
-                cout << "CONGRATULATIONS!\n";
-                cout << "You survived 36 months on the ark!\n";
-                cout << "====================================\n";
-
-                SaveGame();
-
-                return 0;
-            }
-
             break;
 
         case 2:
-
             DisplayInventory();
-
             break;
 
         case 3:
+            cout << "Thanks for playing!\n";
+            gameOver = true;
+            break;
 
+        case 4:
+            PlayGuessingGame();
+            break;
+
+        case 5:
             SaveGame();
+            break;
 
-            cout << "\nLeaving the ark. Goodbye!\n";
-
-            return 0;
+        case 6:
+            LoadGame();
+            break;
 
         default:
-
-            cout << "\nInvalid selection. Try again.\n";
-
-            break;
+            cout << "Invalid selection. Try again.\n";
         }
     }
+
+    cout << "\nFinal Statistics\n";
+    cout << "Months survived: " << months << '\n';
+    cout << "Animals remaining: " << Ark.size() << '\n';
+    cout << "Total deaths: " << totalDeaths << '\n';
+    cout << "Remaining feed: " << feedStock << '\n';
 
     return 0;
 }
